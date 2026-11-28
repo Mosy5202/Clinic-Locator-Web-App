@@ -20,7 +20,7 @@ export async function request(path, params = {}, signal) {
 const t = (types) => types.join(",");
 export const getClinics = (types, signal) => request("/clinics", { type: t(types) }, signal);
 export const getNearest = ({ lat, lon, count = 3, types }, signal) => request("/clinics/nearest", { lat, lon, limit: count, type: t(types) }, signal);
-export const getWithin = ({ lat, lon, radiusKm, types }, signal) => request("/clinics/within", { lat, lon, radius: Math.round(radiusKm * 1000), type: t(types) }, signal);
+export const getWithin = ({ lat, lon, radiusKm, types }, signal) => request("/clinics/within", { lat, lon, radius_m: Math.round(radiusKm * 1000), type: t(types) }, signal);
 export const getStats = (signal) => request("/stats", {}, signal);
 
 /* Place search: village / town / landmark name - coordinates */
@@ -71,8 +71,8 @@ async function mockRequest(path, p, signal) { // MOCK ONLY: stands in for PostGI
   let rows = ROWS.filter((c) => ts.includes(KEY[c.facility_type]));
   if (path === "/clinics") return rows;
   rows = rows.map((c) => ({ ...c, distance_m: hav(+p.lat, +p.lon, c.lat, c.lon) })).sort((a, b) => a.distance_m - b.distance_m);
-  if (path === "/clinics/nearest") return rows.slice(0, +p.count || 3);
-  if (path === "/clinics/within") return rows.filter((c) => c.distance_m <= +p.radius);
+  if (path === "/clinics/nearest") return rows.slice(0, +p.limit || 3);
+  if (path === "/clinics/within") return rows.filter((c) => c.distance_m <= +p.radius_m);
   throw new ApiError("Not found");
 }
 
