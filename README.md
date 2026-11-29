@@ -45,16 +45,26 @@ Follow these steps to run the project locally on your machine.
 4. **Open the application:**
    Open your web browser and go to:
    ```text
-   http://localhost:5500/index.html
+   http://127.0.0.1:5500/index.html
    ```
+   Or
+   ```text
+   http://127.0.0.1:5500/index.html?mock=1
+   ```
+   to use mock data
 
 ## Frontend Structure
 
 ```text
 Clinic-Locator-Web-App/
-├── frontend/
-│   ├── index.html
-│   ├── css/
-│   └── js/
-└── README.md
+└── frontend/
+    ├── src/
+    │   ├── assets/
+    │   │   └── icons/
+    │   ├── css/
+    │   └── js/
+    ├── README.md
+    ├── dashboard.html
+    ├── finder.html
+    └── index.html
 ```
