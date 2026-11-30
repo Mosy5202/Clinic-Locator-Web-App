@@ -1,2 +1,2 @@
--- Run while connected to the clinic_locator database.
+-- Run while connected to the clinicdb database.
 CREATE EXTENSION IF NOT EXISTS postgis;
