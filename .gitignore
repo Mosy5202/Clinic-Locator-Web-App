@@ -1,8 +1,49 @@
-Venv/
 
-
+# Python
 __pycache__/
+*.py[cod]
+*.pyd
+.Python
 
+# Virtual environments
+Venv/
+venv/
+.venv/
+env/
 
-
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
 .env.sh
+
+# Python testing and coverage
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors / operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# GIS temporary and downloaded data
+data/raw/*
+!data/raw/README.md
+data/processed/*
+!data/processed/README.md
+!data/processed/seed_clinics.sql
+
+*.qgz~
+*.qgs~
+*.gpkg-wal
+*.gpkg-shm
+*.aux.xml
+
+# Logs and generated outputs
+*.log
+build/
+dist/
+
