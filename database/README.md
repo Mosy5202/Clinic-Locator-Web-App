@@ -1,20 +1,27 @@
-
 # Clinic Locator Database
 
 ## 1. Overview
 
-The project uses PostgreSQL with the PostGIS extension for storing and
-querying health facility locations.
+The project uses PostgreSQL and PostGIS to store and query geographic
+health facility and place data.
 
 | Configuration | Value |
 |---|---|
 | Database name | `clinicdb` |
 | PostgreSQL version tested | 18.7 |
 | PostGIS | 3.x |
-| Main table | `public.clinics` |
-| Study area | Zomba District, Malawi |
-| Geometry | `POINT` |
+| Additional extension | `pg_trgm` |
+| Health facility table | `public.clinics` |
+| Geographic places table | `public.places` |
+| Clinic study area | Zomba District, Malawi |
+| Places coverage | Malawi |
 | Spatial reference | EPSG:4326 |
+
+### Main tables
+
+- `public.clinics`: 26 health facilities selected for Zomba District.
+- `public.places`: 2,962 geographic records, including districts,
+  Traditional Authorities and named settlements.
 
 ## 2. Database creation
 
@@ -24,12 +31,16 @@ Create the database:
 sudo -u postgres createdb clinicdb
 ```
 
-Connect and execute the SQL scripts from the repository root.
+Enable the required extensions:
 
 ```bash
 sudo -u postgres psql -d clinicdb \
   -v ON_ERROR_STOP=1 -f database/sql/001_enable_postgis.sql
+```
 
+Create the clinics table and its indexes:
+
+```bash
 sudo -u postgres psql -d clinicdb \
   -v ON_ERROR_STOP=1 -f database/sql/002_create_clinics.sql
 
@@ -37,81 +48,147 @@ sudo -u postgres psql -d clinicdb \
   -v ON_ERROR_STOP=1 -f database/sql/003_spatial_indexes.sql
 ```
 
-The scripts create the PostGIS extension, clinics table and
-required indexes.
+Create the places table and its indexes:
 
-## 3. Load facility data
+```bash
+sudo -u postgres psql -d clinicdb \
+  -v ON_ERROR_STOP=1 -f database/sql/005_create_places.sql
+```
 
-The processed seed file contains 26 health facilities from Zomba District.
+The extension script enables PostGIS and pg_trgm. Both are required
+before creating the places table and its trigram index.
 
-After executing the schema scripts, load the seed data:
+## 3. Load processed data
+
+Import the seed files after creating their respective tables.
+They must be imported into newly created, empty tables.
+
+### Health facilities
+
+The clinic seed contains 26 health facility records for Zomba District.
 
 ```bash
 sudo -u postgres psql -d clinicdb \
   -v ON_ERROR_STOP=1 -f data/processed/seed_clinics.sql
 ```
 
-This populates `public.clinics` with the prepared facility records.
+### Geographic places
 
-The seed file includes explicit IDs and updates the associated sequence.
+The places seed contains:
 
-Do not execute it repeatedly against a populated table.
+- 32 districts.
+- 433 Traditional Authorities.
+- 2,497 named OSM settlement features.
 
-## 4. Database structure
+```bash
+sudo -u postgres psql -d clinicdb \
+  -v ON_ERROR_STOP=1 -f data/processed/seed_places.sql
+```
 
-The main table is `public.clinics`.
+Both seed files contain explicit IDs and update their associated
+sequences.
 
-It stores:
-- Facility name and district.
-- Facility classification, when verified.
-- Original source category.
-- DHIS2 and MHFR identifiers.
-- Facility ownership.
-- Source attribution.
-- Geographic point geometry.
-- Record creation timestamp.
+Do not import either seed repeatedly into a populated table.
 
-See `docs/database-design.md` for the complete schema.
+## 4. Application database permissions
 
-## 5. Spatial queries
+The Flask application requires read access to both tables.
 
-Example spatial queries are available in:
+For the application account `clinic_user`, grant:
+
+```bash
+sudo -u postgres psql -d clinicdb -c \
+"GRANT USAGE ON SCHEMA public TO clinic_user;
+ GRANT SELECT ON public.clinics TO clinic_user;
+ GRANT SELECT ON public.places TO clinic_user;"
+```
+
+Configure database credentials separately in each development
+environment. Never commit passwords.
+
+## 5. Database structure
+
+### public.clinics
+
+Stores health facility names, districts, source identifiers,
+ownership, source attribution and geographic point geometry.
+
+### public.places
+
+Stores searchable geographic locations, including districts,
+Traditional Authorities, cities, towns, villages and other
+named OSM place categories.
+
+| Column | Description |
+|---|---|
+| `id` | Identity primary key |
+| `name` | Geographic feature name |
+| `place_type` | District, TA, village, town, etc. |
+| `district` | Associated district, nullable |
+| `ta` | Associated Traditional Authority, nullable |
+| `geom` | Point geometry, EPSG:4326 |
+
+District and TA polygons are represented by points generated
+using `ST_PointOnSurface()`. OSM settlement points retain their
+source coordinates.
+
+Some named settlements did not match an administrative boundary.
+They are retained with NULL district and TA values.
+
+See `docs/database-design.md` for additional database design details.
+
+## 6. Spatial and search queries
+
+Clinic spatial query examples are available in:
 
 `database/sql/004_spatial_queries.sql`
 
-They demonstrate:
-- Finding the nearest health facilities.
-- Finding facilities within a specified radius.
-- Grouping facilities by type.
-- Counting registered facilities.
+The places table has a GiST spatial index and a GIN trigram index
+for geographic and fuzzy name searches.
 
-Distances are calculated using PostGIS geography operations and
-returned in metres.
+The Flask `/places` endpoint uses this table to find geographic
+locations and return their coordinates.
 
-## 6. Verification
+## 7. Verification
 
-Check the number of imported facilities:
+Check the clinic records:
 
 ```sql
 SELECT COUNT(*) FROM public.clinics;
 ```
 
-Check geometry:
+Expected: 26.
+
+Check the geographic records:
 
 ```sql
-SELECT
-    GeometryType(geom),
-    ST_SRID(geom),
-    COUNT(*)
-FROM public.clinics
+SELECT COUNT(*) FROM public.places;
+```
+
+Expected: 2,962.
+
+Check place categories:
+
+```sql
+SELECT place_type, COUNT(*)
+FROM public.places
+GROUP BY place_type
+ORDER BY place_type;
+```
+
+Check places geometry:
+
+```sql
+SELECT GeometryType(geom), ST_SRID(geom), COUNT(*)
+FROM public.places
 GROUP BY GeometryType(geom), ST_SRID(geom);
 ```
 
-Expected geometry: 26 POINT records with SRID 4326.
+Expected: 2,962 POINT records with SRID 4326.
 
-## 7. Full database backup
+## 8. Full database backup
 
-A complete PostgreSQL backup can also be shared separately.
+A complete PostgreSQL backup can be shared separately.
 
 Restore a custom-format backup into an empty database using:
 
@@ -123,12 +200,11 @@ sudo -u postgres pg_restore \
   -d clinicdb clinicdb.dump
 ```
 
-The full backup is not committed to GitHub.
-It should be distributed through approved shared storage.
+The full backup is not committed to GitHub. It should be
+distributed through approved shared storage.
 
-## 8. Security
+## 9. Security
 
 Never commit database passwords or `.env` files.
 
-Use the application's configured PostgreSQL user and keep
-database credentials in local environment configuration.
+Keep database credentials in local environment configuration.
