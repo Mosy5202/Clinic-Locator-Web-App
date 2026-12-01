@@ -12,13 +12,65 @@ renderLegend($("legend"));
 if (isNarrow()) sheet.open = false; // phones: results sheet starts closed so it does not cover the search panel; it opens when a search runs
 
 const form = SearchForm({ onSubmit: (v) => search(v), onReset: reset, onChange,
-  onPlace: (p) => { syncLocation(); map.setView([p.lat, p.lon], 13); search(form.get()); } }); // picking a place searches straight away
+  onPlace: (p) => { geoMessage.textContent = ""; syncLocation(); map.setView([p.lat, p.lon], 13); search(form.get()); } }); // picking a place searches straight away
 $("search-mount").append(form.el);
+
+/* ----- use the visitor's device location ----- */
+const locateButton = $("locate-near-me");
+const locateLabel = $("locate-near-me-label");
+const geoMessage = $("geo-msg");
+let locating = false;
+
+locateButton.addEventListener("click", () => {
+  if (locating || formIsBusy()) return;
+  geoMessage.textContent = "";
+  if (!navigator.geolocation) {
+    geoMessage.textContent = "Location services are not supported by this browser. Search for your village or tap the map instead.";
+    announce(geoMessage.textContent);
+    return;
+  }
+
+  locating = true;
+  locateButton.disabled = true;
+  locateLabel.textContent = "Getting your location...";
+  geoMessage.textContent = "Please allow location access when your browser asks.";
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      form.setLocation(lat.toFixed(6), lon.toFixed(6), "Your current location");
+      syncLocation();
+      map.setView([lat, lon], 13);
+      geoMessage.textContent = "Location found. Searching for the three nearest clinics...";
+      locating = false;
+      locateButton.disabled = false;
+      locateLabel.textContent = "Find Clinics Near Me";
+      search({ ...form.get(), mode: "nearest" });
+    },
+    (error) => {
+      locating = false;
+      locateButton.disabled = false;
+      locateLabel.textContent = "Find Clinics Near Me";
+      const message = error.code === error.PERMISSION_DENIED
+        ? "Location permission was denied. Allow location access in your browser, or search for your village below."
+        : error.code === error.POSITION_UNAVAILABLE
+          ? "Your location is currently unavailable. Try again or search for your village below."
+          : "We couldn't get your location in time. Please try again or search for your village below.";
+      geoMessage.textContent = message;
+      announce(message);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+  );
+});
+
+function formIsBusy() {
+  return locateButton.disabled;
+}
 
 const map = createMap($("map"));
 const clinicLayer = createClinicLayer(map);
 const locLayer = createLocationLayer(map);
-map.on("click", (e) => { form.clearErrors(); form.setLocation(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6), "", "Point you tapped on the map"); syncLocation(); });
+map.on("click", (e) => { geoMessage.textContent = ""; form.clearErrors(); form.setLocation(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6), "", "Point you tapped on the map"); syncLocation(); });
 form.el.addEventListener("input", syncLocation);
 
 function syncLocation() {

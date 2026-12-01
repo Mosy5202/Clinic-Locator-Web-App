@@ -93,7 +93,7 @@ export function announce(msg) {
 }
 
 /* ---------- nav ---------- */
-const LINKS = [["index.html", "Locator", "map"]];
+const LINKS = [];
 export function renderNav(current, mount = document.getElementById("site-nav")) {
   const logo = el("span", { style: "color:#6EE7B7" }, icon("heartpulse", 36));
   const header = el("header", { class: "site-header" }, el("div", { class: "site-header__inner" },

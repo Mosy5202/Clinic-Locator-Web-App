@@ -68,3 +68,8 @@
   .page { padding-bottom: 5rem; }
   .site-footer__zomba { border-top-left-radius: 0; padding-left: var(--s-4); }
 }
+
+/* Current-location search on the main locator */
+#locate-near-me { margin-bottom: var(--s-2); }
+#geo-msg { margin: 0 0 var(--s-3); line-height: 1.4; }
+#geo-msg:empty { display: none; }
