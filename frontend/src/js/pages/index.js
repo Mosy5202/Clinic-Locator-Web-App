@@ -197,7 +197,7 @@ async function routeToClinic(clinic) {
     routeLayer.show(start, destination, coordinates);
     const km = (shortest.distance / 1000).toFixed(1);
     geoMessage.textContent =
-      `Starting point: ${originLabel}\\nDestination: ${clinic.name}\\nRoute distance: ${km} km`;
+      `Starting point: ${originLabel}\nDestination: ${clinic.name}\nRoute distance: ${km} km`;
     announce(`Route from ${originLabel} to ${clinic.name}. Distance ${km} kilometres.`);
   } catch (error) {
     if (error.name === "AbortError") return;
