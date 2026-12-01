@@ -73,3 +73,7 @@
 #locate-near-me { margin-bottom: var(--s-2); }
 #geo-msg { margin: 0 0 var(--s-3); line-height: 1.4; }
 #geo-msg:empty { display: none; }
+
+
+/* Route summary shown after a clinic's View on Map action */
+#geo-msg { white-space: pre-line; }

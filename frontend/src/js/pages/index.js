@@ -1,13 +1,13 @@
 import { ClinicCard, Loader, ErrorMessage, EmptyState, SuccessMessage, SearchForm, announce } from "../components.js";
 import { DEFAULTS, MAP_DEFAULT } from "../config.js";
 import { getClinics, getNearest, getWithin } from "../api.js";
-import { createMap, createClinicLayer, createLocationLayer } from "../map.js";
+import { createMap, createClinicLayer, createLocationLayer, createRouteLayer } from "../map.js";
 import { initPage, isNarrow, renderLegend, checkLatLon, checkRadiusKm, outsideZomba, OUTSIDE_MSG, errorInfo, errorAnnouncement } from "./common.js";
 
 initPage("index.html");
 const $ = (id) => document.getElementById(id);
 const resultsEl = $("results"), titleEl = $("results-title"), sheet = $("panel-results");
-const state = { all: [], results: [], last: null, ctl: null, loadCtl: null };
+const state = { all: [], results: [], last: null, ctl: null, loadCtl: null, routeCtl: null, routeRequest: 0 };
 renderLegend($("legend"));
 if (isNarrow()) sheet.open = false; // phones: results sheet starts closed so it does not cover the search panel; it opens when a search runs
 
@@ -70,7 +70,8 @@ function formIsBusy() {
 const map = createMap($("map"));
 const clinicLayer = createClinicLayer(map);
 const locLayer = createLocationLayer(map);
-map.on("click", (e) => { geoMessage.textContent = ""; form.clearErrors(); form.setLocation(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6), "", "Point you tapped on the map"); syncLocation(); });
+const routeLayer = createRouteLayer(map);
+map.on("click", (e) => { state.routeRequest++; state.routeCtl && state.routeCtl.abort(); routeLayer.clear(); geoMessage.textContent = ""; form.clearErrors(); form.setLocation(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6), "", "Point you tapped on the map"); syncLocation(); });
 form.el.addEventListener("input", syncLocation);
 
 function syncLocation() {
@@ -107,6 +108,7 @@ function showErrors(e) {
   ["types", "radius", "lon", "lat", "place"].forEach((k) => e[k] && form.setFieldError(k, e[k])); // last call focuses the first invalid field
 }
 async function search(v) {
+  state.routeRequest++; state.routeCtl && state.routeCtl.abort(); routeLayer.clear();
   const errs = validate(v);
   if (Object.keys(errs).length) { showErrors(errs); announce("Please fix the highlighted fields."); return; }
   form.clearErrors();
@@ -127,6 +129,72 @@ async function search(v) {
     state.results = []; showError(e, () => search(state.last));
   } finally { if (c === state.ctl) form.setBusy(false); }
 }
+
+/* Draw the shortest-distance option returned by the OSRM road-routing service. */
+async function routeToClinic(clinic) {
+  if (!navigator.geolocation) {
+    geoMessage.textContent = "Your browser does not support location services.";
+    announce(geoMessage.textContent);
+    return;
+  }
+
+  state.routeCtl && state.routeCtl.abort();
+  const controller = new AbortController();
+  state.routeCtl = controller;
+  const requestId = ++state.routeRequest;
+  geoMessage.textContent = `Getting your current location to route to ${clinic.name}...`;
+  announce(geoMessage.textContent);
+
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    if (requestId !== state.routeRequest) return;
+    const start = [position.coords.latitude, position.coords.longitude];
+    const destination = [Number(clinic.lat), Number(clinic.lon)];
+
+    if (!Number.isFinite(destination[0]) || !Number.isFinite(destination[1])) {
+      geoMessage.textContent = "This clinic does not have valid map coordinates.";
+      announce(geoMessage.textContent);
+      return;
+    }
+
+    geoMessage.textContent = `Finding the shortest available road route to ${clinic.name}...`;
+    try {
+      // OSRM expects longitude,latitude. Ask for alternatives and choose the
+      // returned route with the smallest distance in metres.
+      const url = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${destination[1]},${destination[0]}?alternatives=3&overview=full&geometries=geojson&steps=false`;
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error("The routing service is currently unavailable.");
+      const result = await response.json();
+      if (result.code !== "Ok" || !Array.isArray(result.routes) || !result.routes.length) {
+        throw new Error("No road route could be found between your location and this clinic.");
+      }
+
+      const shortest = result.routes.reduce((best, candidate) =>
+        candidate.distance < best.distance ? candidate : best
+      );
+      if (requestId !== state.routeRequest) return;
+
+      const coordinates = shortest.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+      routeLayer.show(start, destination, coordinates);
+      const km = (shortest.distance / 1000).toFixed(1);
+      geoMessage.textContent =
+        `Starting point: Your current location\nDestination: ${clinic.name}\nRoute distance: ${km} km`;
+      announce(`Route to ${clinic.name}. Distance ${km} kilometres.`);
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      geoMessage.textContent = error.message || "Unable to calculate a route. Please try again.";
+      announce(geoMessage.textContent);
+    }
+  }, (error) => {
+    if (requestId !== state.routeRequest) return;
+    geoMessage.textContent = error.code === error.PERMISSION_DENIED
+      ? "Location permission was denied. Allow location access to calculate a route."
+      : error.code === error.POSITION_UNAVAILABLE
+        ? "Your current location is unavailable. Please try again."
+        : "We couldn't retrieve your location in time. Please try again.";
+    announce(geoMessage.textContent);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
 function render(v, data, ll) {
   const n = data.length, within = v.mode === "within";
   titleEl.textContent = within ? `Clinics within ${v.radiusKm} km` : "Nearest Clinics (Top 3)";
@@ -142,7 +210,7 @@ function render(v, data, ll) {
   resultsEl.replaceChildren(
     Object.assign(document.createElement("ol"), { className: "card-list" }),
     SuccessMessage(msg));
-  resultsEl.firstChild.append(...data.map((c, i) => ClinicCard(c, { rank: i + 1, onView: (x) => clinicLayer.open(x) })));
+  resultsEl.firstChild.append(...data.map((c, i) => ClinicCard(c, { rank: i + 1, onView: (x) => routeToClinic(x) })));
   announce(msg);
   map.fitBounds(L.latLngBounds([[ll.lat, ll.lon], ...data.map((d) => [d.lat, d.lon])]), { padding: [40, 40], maxZoom: 15 });
 }
@@ -152,6 +220,7 @@ function onChange(kind) { // changing radius, mode or filters re-runs the last s
   if (state.last) search({ ...form.get() });
 }
 function reset() {
+  state.routeRequest++; state.routeCtl && state.routeCtl.abort(); routeLayer.clear(); geoMessage.textContent = "";
   state.ctl && state.ctl.abort(); state.last = null; state.results = [];
   locLayer.clear(); form.setBusy(false); showInitial(); map.setView(MAP_DEFAULT.center, MAP_DEFAULT.zoom);
   loadClinics(); announce("Search reset.");
