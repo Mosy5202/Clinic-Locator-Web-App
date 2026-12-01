@@ -1,7 +1,7 @@
 import { DEFAULTS, RADIUS_OPTIONS_KM } from "./config.js";
 import { searchPlaces } from "./api.js";
 
-/* ---------- helpers (all text goes through textContent / text nodes) ---------- */
+/* helpers (all text goes through textContent / text nodes) */
 export function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -19,7 +19,7 @@ export function el(tag, props = {}, ...kids) {
 }
 export const formatKm = (m) => (typeof m === "number" && isFinite(m) ? `${(m / 1000).toFixed(1)} km` : null);
 
-/* ---------- icons (static markup only) ---------- */
+/* icons */
 const ICONS = {
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
@@ -44,7 +44,7 @@ export function icon(name, size = 20) {
 }
 
 
-/* ---------- facility types: colour + shape + text ---------- */
+/* facility types: colour + shape + text */
 export const FACILITY = {
   hospital:      { label: "Hospital",      color: "var(--type-hospital)",
     glyph: '<rect x="1" y="1" width="26" height="26" rx="5" fill="currentColor" stroke="#fff" stroke-width="2"/><path d="M11 6h6v5h5v6h-5v5h-6v-5H6v-6h5z" fill="#fff"/>' },
@@ -71,7 +71,7 @@ export function TypeBadge(type) {
   return el("span", { class: `badge badge--${k || "unknown"}` }, FacilityIcon(type), type || "Facility");
 }
 
-/* ---------- Leaflet marker + popup ---------- */
+/* Leaflet marker + popup */
 export function makeMarker(type, { selected = false } = {}) {
   const k = typeKey(type);
   const html = `<span style="color:${k ? FACILITY[k].color : "var(--ink-soft)"}">${svg(k ? FACILITY[k].glyph : FALLBACK, 32)}</span>`;
@@ -85,7 +85,7 @@ export function buildPopup(c) {
   return el("div", { class: "popup" }, el("h3", { class: "popup__name", text: c.name }), TypeBadge(c.facility_type), d && el("p", { text: `Distance: ${d}` }));
 }
 
-/* ---------- live region ---------- */
+/* live region */
 export function announce(msg) {
   let r = document.getElementById("live-region");
   if (!r) { r = el("div", { id: "live-region", class: "sr-only", "aria-live": "polite", "aria-atomic": "true" }); document.body.append(r); }
