@@ -15,5 +15,5 @@ export const FINDER_COUNT = 5; // nearest clinics requested by the community fin
 // "api"       = only the Flask /places endpoint (your PostGIS places table; see docs/backend-places.md)
 // "nominatim" = only OpenStreetMap's free geocoder, limited to the Zomba box below
 // "auto"      = try /places first; if the backend doesn't have it yet (404), fall back to Nominatim
-export const PLACES_SOURCE = "auto";
+export const PLACES_SOURCE = "api";
 export const GEOCODER_VIEWBOX = { west: 35.15, north: -15.15, east: 35.65, south: -15.65 }; // same box as ZOMBA_BOUNDS
