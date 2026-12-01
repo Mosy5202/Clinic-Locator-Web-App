@@ -1,7 +1,7 @@
 import { DEFAULTS, RADIUS_OPTIONS_KM } from "./config.js";
 import { searchPlaces } from "./api.js";
 
-/* ---------- helpers (all text goes through textContent / text nodes) ---------- */
+/* helpers (all text goes through textContent / text nodes) */
 export function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -19,7 +19,7 @@ export function el(tag, props = {}, ...kids) {
 }
 export const formatKm = (m) => (typeof m === "number" && isFinite(m) ? `${(m / 1000).toFixed(1)} km` : null);
 
-/* ---------- icons (static markup only) ---------- */
+/* icons (static markup only) */
 const ICONS = {
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
@@ -44,7 +44,7 @@ export function icon(name, size = 20) {
 }
 
 
-/* ---------- facility types: colour + shape + text ---------- */
+/* facility types: colour + shape + text */
 export const FACILITY = {
   hospital:      { label: "Hospital",      color: "var(--type-hospital)",
     glyph: '<rect x="1" y="1" width="26" height="26" rx="5" fill="currentColor" stroke="#fff" stroke-width="2"/><path d="M11 6h6v5h5v6h-5v5h-6v-5H6v-6h5z" fill="#fff"/>' },
@@ -71,7 +71,7 @@ export function TypeBadge(type) {
   return el("span", { class: `badge badge--${k || "unknown"}` }, FacilityIcon(type), type || "Facility");
 }
 
-/* ---------- Leaflet marker + popup ---------- */
+/* Leaflet marker + popup */
 export function makeMarker(type, { selected = false } = {}) {
   const k = typeKey(type);
   const html = `<span style="color:${k ? FACILITY[k].color : "var(--ink-soft)"}">${svg(k ? FACILITY[k].glyph : FALLBACK, 32)}</span>`;
@@ -85,15 +85,15 @@ export function buildPopup(c) {
   return el("div", { class: "popup" }, el("h3", { class: "popup__name", text: c.name }), TypeBadge(c.facility_type), d && el("p", { text: `Distance: ${d}` }));
 }
 
-/* ---------- live region ---------- */
+/* live region */
 export function announce(msg) {
   let r = document.getElementById("live-region");
   if (!r) { r = el("div", { id: "live-region", class: "sr-only", "aria-live": "polite", "aria-atomic": "true" }); document.body.append(r); }
   r.textContent = ""; setTimeout(() => (r.textContent = msg), 50);
 }
 
-/* ---------- nav ---------- */
-const LINKS = [["index.html", "Locator", "map"], ["dashboard.html", "Dashboard", "bars"], ["finder.html", "Community Finder", "users"]];
+/* nav */
+const LINKS = [];
 export function renderNav(current, mount = document.getElementById("site-nav")) {
   const logo = el("span", { style: "color:#6EE7B7" }, icon("heartpulse", 36));
   const header = el("header", { class: "site-header" }, el("div", { class: "site-header__inner" },
@@ -105,7 +105,7 @@ export function renderNav(current, mount = document.getElementById("site-nav")) 
   announce(""); return header;
 }
 
-/* ---------- state components ---------- */
+/* state components */
 export const Loader = (label = "Searching for clinics...", skeletons = 0) =>
   el("div", { class: "state state--loading", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), label,
     ...Array.from({ length: skeletons }, () => el("div", { class: "skeleton", style: "flex-basis:100%", "aria-hidden": "true" })));
@@ -121,7 +121,7 @@ export const EmptyState = ({ title = "No clinics found.", hint = "" } = {}) =>
 export const SuccessMessage = (text) => el("div", { class: "state state--success", role: "status" }, icon("check", 26), el("span", { text }));
 export const SampleLabel = (text = "Sample data") => el("span", { class: "sample-label", text });
 
-/* ---------- ClinicCard ---------- */
+/* ClinicCard */
 export function ClinicCard(c, { rank, onView, viewLabel = "View on Map", viewIcon = null } = {}) {
   const d = formatKm(c.distance_m);
   return el("li", { class: "clinic-card", "data-id": c.id },
@@ -130,7 +130,7 @@ export function ClinicCard(c, { rank, onView, viewLabel = "View on Map", viewIco
     onView && el("button", { type: "button", class: "btn btn--nav btn--view", "aria-label": `${viewLabel} – ${c.name}`, onClick: () => onView(c) }, viewIcon ? [icon(viewIcon, 22), viewLabel] : viewLabel.split(" ").reduce((a, w, i, all) => (i === 0 ? [w] : i === 1 && all.length > 2 ? [...a, el("br"), w] : [...a, " ", w]), [])));
 }
 
-/* ---------- FilterChips ---------- */
+/* FilterChips */
 export function FilterChips({ selected = DEFAULTS.types, onChange } = {}) {
   const boxes = TYPE_KEYS.map((k) => el("input", { type: "checkbox", value: k, checked: selected.includes(k), onChange: () => onChange && onChange(get()) }));
   const get = () => boxes.filter((b) => b.checked).map((b) => b.value);
@@ -139,7 +139,7 @@ export function FilterChips({ selected = DEFAULTS.types, onChange } = {}) {
   return { el: node, getSelected: get, setSelected: (arr) => boxes.forEach((b) => (b.checked = arr.includes(b.value))) };
 }
 
-/* ---------- PlaceSearch: find a village / town / landmark by name ---------- */
+/* PlaceSearch: find a village / town / landmark by name */
 export function PlaceSearch({ id = "place", label = "Search location", placeholder = "Enter village or town name", hint = "", hideLabel = false, onPick } = {}) {
   let ctl = null, busy = false;
   const input = el("input", { class: "input", id, type: "text", autocomplete: "off", enterkeyhint: "search", placeholder, "aria-describedby": `${id}-msg${hint ? ` ${id}-hint` : ""}` });
@@ -188,9 +188,9 @@ export function PlaceSearch({ id = "place", label = "Search location", placehold
   };
 }
 
-/* ---------- SearchForm ---------- */
+/* SearchForm */
 export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, onPlace } = {}) {
-  let busy = false, placeName = "";
+  let busy = false, placeName = "", locationLabel = "";
   const errs = {};
   const field = (id, label, input, hint) => {
     errs[id] = el("p", { class: "field__error", id: `${id}-error` });
@@ -199,7 +199,7 @@ export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, o
   };
   const place = PlaceSearch({ id: "place", label: "Search by village or town name", hideLabel: true, placeholder: "Enter village or click on map",
     hint: "Type your village, town or landmark. You can also tap the map.",
-    onPick: (p) => { api.setLocation(p.lat, p.lon, p.name); onPlace && onPlace(p); } });
+    onPick: (p) => { api.setLocation(p.lat, p.lon, p.name, p.name); onPlace && onPlace(p); } });
   const where = el("p", { class: "where where--empty", role: "status" });
   const setWhere = (text) => { where.className = text ? "where" : "where where--empty"; where.replaceChildren(icon("pin", 18), text || "No location chosen yet"); };
   setWhere("");
@@ -220,19 +220,19 @@ export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, o
   const getMode = () => form.elements.mode.value;
   function sync() { radius.disabled = getMode() !== "within"; onChange && onChange("mode"); }
   radius.addEventListener("change", () => onChange && onChange("radius"));
-  [lat, lon].forEach((i) => i.addEventListener("input", () => { placeName = ""; place.clearMessage(); setWhere("Coordinates you entered"); }));
+  [lat, lon].forEach((i) => i.addEventListener("input", () => { placeName = ""; locationLabel = "Coordinates you entered"; place.clearMessage(); setWhere(locationLabel); }));
 
   const form = el("form", { class: "form", novalidate: true, "aria-label": "Find clinics",
       onSubmit: (e) => { e.preventDefault(); if (!busy) onSubmit && onSubmit(api.get()); } },
     place.el, where, warn, advanced, modes, radiusField, submit, el("hr", { class: "divider" }), chips.el, errs.types, reset);
-  reset.addEventListener("click", () => { form.reset(); chips.setSelected(defaults.types); place.reset(); placeName = ""; setWhere(""); advanced.open = false; api.clearErrors(); sync(); onReset && onReset(); });
+  reset.addEventListener("click", () => { form.reset(); chips.setSelected(defaults.types); place.reset(); placeName = ""; locationLabel = ""; setWhere(""); advanced.open = false; api.clearErrors(); sync(); onReset && onReset(); });
   sync();
 
   const api = {
     el: form,
-    get: () => ({ lat: lat.value.trim(), lon: lon.value.trim(), mode: getMode(), radiusKm: radius.value, types: chips.getSelected(), place: placeName }),
+    get: () => ({ lat: lat.value.trim(), lon: lon.value.trim(), mode: getMode(), radiusKm: radius.value, types: chips.getSelected(), place: placeName, locationLabel }),
     // placeName is set only for a searched place; a map tap or typed coordinates pass a label for display only.
-    setLocation(la, lo, name = "", label = "") { lat.value = String(la); lon.value = String(lo); placeName = name; setWhere(name || label); },
+    setLocation(la, lo, name = "", label = "") { lat.value = String(la); lon.value = String(lo); placeName = name; locationLabel = label || name || "Selected location"; setWhere(locationLabel); },
     setBusy(b) { busy = b; submit.disabled = b; submit.lastChild.textContent = b ? "Searching..." : "Find Clinics"; },
     setFieldError(id, msg) {
       if (id === "place") { msg ? place.setError(msg) : place.clearMessage(); return; }

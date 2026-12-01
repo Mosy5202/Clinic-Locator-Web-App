@@ -3,7 +3,8 @@
 <link rel="icon" type="image/svg+xml" href="src/assets/icons/favicon.svg"><link rel="apple-touch-icon" href="src/assets/icons/favicon-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="src/css/tokens.css"><link rel="stylesheet" href="src/css/base.css"><link rel="stylesheet" href="src/css/components.css"><link rel="stylesheet" href="src/css/layouts.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<!-- Load Leaflet synchronously so its global `L` exists before the ES module initializes the map. -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <title>Clinic Locator – Zomba District, Malawi</title>
 <script type="module" src="src/js/pages/index.js"></script></head>
 <body>
@@ -15,7 +16,14 @@
   </div>
   <div class="locator">
     <aside aria-label="Search controls">
-      <details class="panel" open><summary><span data-icon="pin" data-size="24"></span>Search Location</summary><div class="panel__body" id="search-mount"></div></details>
+      <details class="panel" open><summary><span data-icon="pin" data-size="24"></span>Search Location</summary><div class="panel__body">
+          <button type="button" id="locate-near-me" class="btn btn--primary btn--block btn--lg-ish">
+            <span data-icon="pin" data-size="22"></span><span id="locate-near-me-label">Find Clinics Near Me</span>
+          </button>
+          <p id="geo-msg" class="field__note" role="status" aria-live="polite"></p>
+          <p class="or-line">or search by location</p>
+          <div id="search-mount"></div>
+        </div></details>
       <div class="promo"><span class="promo__badge" data-icon="stethoscope" data-size="34"></span><span>Healthcare for a Healthier Malawi</span></div>
     </aside>
     <section aria-label="Map of clinics. The results list is the text alternative." class="map-wrap">

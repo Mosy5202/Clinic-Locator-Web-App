@@ -1,11 +1,11 @@
-/* ---- Hero ---- */
+/* Hero */
 .hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-3) var(--s-5); padding: var(--s-5) 0 var(--s-4); }
 .hero h1 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 800; margin: 0 0 var(--s-2); }
 .hero h1 .accent { color: var(--green); }
 .hero p { margin: 0; font-size: var(--fs-lg); }
 .pill { display: inline-flex; align-items: center; gap: var(--s-2); background: var(--green-tint); color: var(--green-ink); font-weight: 700; padding: var(--s-3) var(--s-4); border-radius: 999px; font-size: var(--fs-base) !important; }
 
-/* ---- Panels ---- */
+/* Panel */
 .panel { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);  }
 .panel > summary { display: flex; align-items: center; gap: var(--s-3); font-weight: 800; font-size: var(--fs-lg); color: var(--navy); padding: var(--s-4); min-height: var(--touch); cursor: pointer; list-style: none; }
 .panel > summary .icon { color: var(--navy); }
@@ -21,7 +21,7 @@
 
 .locator { display: grid; gap: var(--s-4); align-items: start; grid-template-columns: minmax(280px, 26fr) minmax(0, 44fr) minmax(300px, 30fr); }
 
-/* ---- Footer ---- */
+/* Footer */
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: stretch; gap: var(--s-4); background: var(--surface); margin-top: var(--s-5); overflow: hidden; }
 .site-footer ul { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); list-style: none; margin: 0; padding: var(--s-4) var(--s-5); }
 .site-footer li { display: flex; align-items: center; gap: var(--s-3); }
@@ -68,3 +68,12 @@
   .page { padding-bottom: 5rem; }
   .site-footer__zomba { border-top-left-radius: 0; padding-left: var(--s-4); }
 }
+
+/* Current-location search on the main locator */
+#locate-near-me { margin-bottom: var(--s-2); }
+#geo-msg { margin: 0 0 var(--s-3); line-height: 1.4; }
+#geo-msg:empty { display: none; }
+
+
+/* Route summary shown after a clinic's View on Map action */
+#geo-msg { white-space: pre-line; }
