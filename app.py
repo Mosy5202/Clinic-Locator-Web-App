@@ -197,6 +197,8 @@ def search_places():
 
 
 
+
+
 def run_query(sql, params=()):
     conn = get_connection()
     try:
