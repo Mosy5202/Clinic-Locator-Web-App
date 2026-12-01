@@ -18,10 +18,21 @@ export async function request(path, params = {}, signal) {
 }
 
 const t = (types) => types.join(",");
-export const getClinics = (types, signal) => request("/clinics", { type: t(types) }, signal);
-export const getNearest = ({ lat, lon, count = 3, types }, signal) => request("/clinics/nearest", { lat, lon, limit: count, type: t(types) }, signal);
-export const getWithin = ({ lat, lon, radiusKm, types }, signal) => request("/clinics/within", { lat, lon, radius_m: Math.round(radiusKm * 1000), type: t(types) }, signal);
-export const getStats = (signal) => request("/stats", {}, signal);
+export const getClinics = (types, signal) =>
+  request("/clinics", {}, signal);
+
+export const getNearest = ({ lat, lon, count = 3 }, signal) =>
+  request("/nearest", { lat, lon, count }, signal);
+
+export const getWithin = ({ lat, lon, radiusKm }, signal) =>
+  request("/within", {
+    lat,
+    lon,
+    radius: Math.round(radiusKm * 1000)
+  }, signal);
+
+export const getStats = (signal) =>
+  request("/stats", {}, signal);
 
 /* Place search: village / town / landmark name - coordinates */
 const clean = (r) => ({ name: String(r.name || "").trim(), area: r.area ? String(r.area).trim() : "", lat: Number(r.lat), lon: Number(r.lon) });
