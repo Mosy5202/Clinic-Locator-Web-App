@@ -8,7 +8,7 @@ CORS(app)
 
 def get_connection():
     return psycopg2.connect(
-        dbname="clinic_db",
+        dbname="clinicdb",
         user="clinic_user",
         password=os.environ["DB_PASSWORD"],
         host="localhost",
@@ -211,7 +211,7 @@ def clinic_to_dict(row):
     clinic = {
         "id": row[0],
         "name": row[1],
-        "type": row[2],
+        "facility_type": row[2],
         "lat": row[3],
         "lon": row[4],
     }
