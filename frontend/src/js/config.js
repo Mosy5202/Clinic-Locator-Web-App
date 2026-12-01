@@ -8,6 +8,7 @@ export const ZOMBA_BOUNDS = [[-15.65, 35.15], [-15.15, 35.65]];
 
 export const DEFAULTS = { mode: "nearest", count: 3, radiusKm: 5, types: ["hospital", "health_center", "clinic"] };
 export const RADIUS_OPTIONS_KM = [1, 2, 5, 10, 20];
+export const MAX_RADIUS_KM = 100;
 
 // Place-name search (villages, towns, landmarks) so people never need coordinates.
 // "api"       = only the Flask /places endpoint 

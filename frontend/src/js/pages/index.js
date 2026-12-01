@@ -15,7 +15,7 @@ const form = SearchForm({ onSubmit: (v) => search(v), onReset: reset, onChange,
   onPlace: (p) => { geoMessage.textContent = ""; syncLocation(); map.setView([p.lat, p.lon], 13); search(form.get()); } }); // picking a place searches straight away
 $("search-mount").append(form.el);
 
-/* ----- use the visitor's device location ----- */
+/* use the visitor's device location */
 const locateButton = $("locate-near-me");
 const locateLabel = $("locate-near-me-label");
 const geoMessage = $("geo-msg");
@@ -38,7 +38,7 @@ locateButton.addEventListener("click", () => {
     (position) => {
       const lat = position.coords.latitude;
       const lon = position.coords.longitude;
-      form.setLocation(lat.toFixed(6), lon.toFixed(6), "Your current location");
+      form.setLocation(lat.toFixed(6), lon.toFixed(6), "Your current location", "Your current location");
       syncLocation();
       map.setView([lat, lon], 13);
       geoMessage.textContent = "Location found. Searching for the three nearest clinics...";
@@ -141,10 +141,28 @@ async function search(v) {
   } finally { if (c === state.ctl) form.setBusy(false); }
 }
 
-/* Draw the shortest-distance option returned by the OSRM road-routing service. */
+/* Route from the exact origin used for the clinic search.
+   Do not request device geolocation again: the origin may be a map tap,
+   a searched village, manually entered coordinates, or the device location. */
 async function routeToClinic(clinic) {
-  if (!navigator.geolocation) {
-    geoMessage.textContent = "Your browser does not support location services.";
+  const origin = state.last;
+  if (!origin) {
+    geoMessage.textContent = "Choose a starting location and search for clinics before requesting a route.";
+    announce(geoMessage.textContent);
+    return;
+  }
+
+  const latitude = Number(origin.lat);
+  const longitude = Number(origin.lon);
+  const destination = [Number(clinic.lat), Number(clinic.lon)];
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    geoMessage.textContent = "The selected starting location has invalid coordinates. Please choose it again.";
+    announce(geoMessage.textContent);
+    return;
+  }
+  if (!Number.isFinite(destination[0]) || !Number.isFinite(destination[1])) {
+    geoMessage.textContent = "This clinic does not have valid map coordinates.";
     announce(geoMessage.textContent);
     return;
   }
@@ -153,57 +171,39 @@ async function routeToClinic(clinic) {
   const controller = new AbortController();
   state.routeCtl = controller;
   const requestId = ++state.routeRequest;
-  geoMessage.textContent = `Getting your current location to route to ${clinic.name}...`;
+  const start = [latitude, longitude];
+  const originLabel = origin.locationLabel || origin.place || "Selected location";
+
+  geoMessage.textContent = `Finding the shortest available road route from ${originLabel} to ${clinic.name}...`;
   announce(geoMessage.textContent);
 
-  navigator.geolocation.getCurrentPosition(async (position) => {
-    if (requestId !== state.routeRequest) return;
-    const start = [position.coords.latitude, position.coords.longitude];
-    const destination = [Number(clinic.lat), Number(clinic.lon)];
-
-    if (!Number.isFinite(destination[0]) || !Number.isFinite(destination[1])) {
-      geoMessage.textContent = "This clinic does not have valid map coordinates.";
-      announce(geoMessage.textContent);
-      return;
+  try {
+    // OSRM expects longitude,latitude. Ask for alternatives and choose the
+    // returned route with the smallest distance in metres.
+    const url = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${destination[1]},${destination[0]}?alternatives=3&overview=full&geometries=geojson&steps=false`;
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error("The routing service is currently unavailable.");
+    const result = await response.json();
+    if (result.code !== "Ok" || !Array.isArray(result.routes) || !result.routes.length) {
+      throw new Error("No road route could be found between the selected location and this clinic.");
     }
 
-    geoMessage.textContent = `Finding the shortest available road route to ${clinic.name}...`;
-    try {
-      // OSRM expects longitude,latitude. Ask for alternatives and choose the
-      // returned route with the smallest distance in metres.
-      const url = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${destination[1]},${destination[0]}?alternatives=3&overview=full&geometries=geojson&steps=false`;
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error("The routing service is currently unavailable.");
-      const result = await response.json();
-      if (result.code !== "Ok" || !Array.isArray(result.routes) || !result.routes.length) {
-        throw new Error("No road route could be found between your location and this clinic.");
-      }
-
-      const shortest = result.routes.reduce((best, candidate) =>
-        candidate.distance < best.distance ? candidate : best
-      );
-      if (requestId !== state.routeRequest) return;
-
-      const coordinates = shortest.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
-      routeLayer.show(start, destination, coordinates);
-      const km = (shortest.distance / 1000).toFixed(1);
-      geoMessage.textContent =
-        `Starting point: Your current location\nDestination: ${clinic.name}\nRoute distance: ${km} km`;
-      announce(`Route to ${clinic.name}. Distance ${km} kilometres.`);
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      geoMessage.textContent = error.message || "Unable to calculate a route. Please try again.";
-      announce(geoMessage.textContent);
-    }
-  }, (error) => {
+    const shortest = result.routes.reduce((best, candidate) =>
+      candidate.distance < best.distance ? candidate : best
+    );
     if (requestId !== state.routeRequest) return;
-    geoMessage.textContent = error.code === error.PERMISSION_DENIED
-      ? "Location permission was denied. Allow location access to calculate a route."
-      : error.code === error.POSITION_UNAVAILABLE
-        ? "Your current location is unavailable. Please try again."
-        : "We couldn't retrieve your location in time. Please try again.";
+
+    const coordinates = shortest.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    routeLayer.show(start, destination, coordinates);
+    const km = (shortest.distance / 1000).toFixed(1);
+    geoMessage.textContent =
+      `Starting point: ${originLabel}\\nDestination: ${clinic.name}\\nRoute distance: ${km} km`;
+    announce(`Route from ${originLabel} to ${clinic.name}. Distance ${km} kilometres.`);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    geoMessage.textContent = error.message || "Unable to calculate a route. Please try again.";
     announce(geoMessage.textContent);
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
 }
 
 function render(v, data, ll) {
