@@ -1,6 +1,6 @@
 import { ClinicCard, Loader, ErrorMessage, EmptyState, SuccessMessage, SearchForm, announce } from "../components.js";
 import { DEFAULTS, MAP_DEFAULT } from "../config.js";
-import { getClinics, getNearest, getWithin } from "../api.js";
+import { getClinics, getRoadDistances } from "../api.js";
 import { createMap, createClinicLayer, createLocationLayer, createRouteLayer } from "../map.js";
 import { initPage, isNarrow, renderLegend, checkLatLon, checkRadiusKm, outsideZomba, OUTSIDE_MSG, errorInfo, errorAnnouncement } from "./common.js";
 
@@ -120,10 +120,21 @@ async function search(v) {
   resultsEl.replaceChildren(Loader("Searching for clinics...", 3)); announce("Searching for clinics...");
   if (isNarrow()) { sheet.open = true; $("map").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } // phones: show the map above the results sheet
   try {
-    const a = { lat: v.lat, lon: v.lon, types: v.types };
-    const data = v.mode === "nearest" ? await getNearest({ ...a, count: DEFAULTS.count }, c.signal) : await getWithin({ ...a, radiusKm: Number(v.radiusKm) }, c.signal);
+    // Rank clinics using road-network distances, not straight-line/Haversine distance.
+    // Fetch the selected facility types, then measure each clinic from this origin.
+    resultsEl.replaceChildren(Loader("Calculating road distances to clinics...", 3));
+    const clinics = await getClinics(v.types, c.signal);
     if (c !== state.ctl) return;
-    state.results = data; render(v, data, ll);
+    state.all = clinics;
+    clinicLayer.set(state.all, []);
+    const measured = await getRoadDistances({ lat: ll.lat, lon: ll.lon }, clinics, c.signal);
+    if (c !== state.ctl) return;
+    const data = v.mode === "nearest"
+      ? measured.sort((a, b) => a.distance_m - b.distance_m).slice(0, DEFAULTS.count)
+      : measured.filter((clinic) => clinic.distance_m <= Number(v.radiusKm) * 1000)
+          .sort((a, b) => a.distance_m - b.distance_m);
+    state.results = data;
+    render(v, data, ll);
   } catch (e) {
     if (e.name === "AbortError") return;
     state.results = []; showError(e, () => search(state.last));
