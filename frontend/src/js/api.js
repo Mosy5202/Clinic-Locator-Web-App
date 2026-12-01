@@ -109,32 +109,3 @@ export async function getRoadDistances(origin, clinics, signal) {
 
   return measured;
 }
-
-/* MOCK (sample data only; MOCK_API=false by default; never use in the final demo) */
-const ROWS = [
-  [1, "Sample Hospital A", "Hospital", -15.385, 35.318], [2, "Sample Health Center B", "Health Center", -15.402, 35.345],
-  [3, "Sample Clinic C", "Clinic", -15.37, 35.296], [4, "Sample Hospital D", "Hospital", -15.44, 35.28],
-  [5, "Sample Health Center E", "Health Center", -15.33, 35.38], [6, "Sample Clinic F", "Clinic", -15.5, 35.4],
-  [7, "Sample Clinic G", "Clinic", -15.29, 35.25], [8, "Sample Health Center H", "Health Center", -15.46, 35.5],
-].map(([id, name, facility_type, lat, lon]) => ({ id, name, facility_type, lat, lon }));
-const KEY = { "Hospital": "hospital", "Health Center": "health_center", "Clinic": "clinic" };
-const hav = (a, b, c, d) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, q = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(q)); };
-
-async function mockRequest(path, p, signal) { // MOCK ONLY: stands in for PostGIS
-  await new Promise((ok, no) => { const id = setTimeout(ok, 400); signal && signal.addEventListener("abort", () => { clearTimeout(id); no(new DOMException("Aborted", "AbortError")); }); });
-  if (path === "/stats") { const n = (k) => ROWS.filter((r) => KEY[r.facility_type] === k).length; return { total: ROWS.length, hospitals: n("hospital"), health_centers: n("health_center"), clinics: n("clinic") }; }
-  const ts = p.type ? p.type.split(",") : Object.values(KEY);
-  let rows = ROWS.filter((c) => ts.includes(KEY[c.facility_type]));
-  if (path === "/clinics") return rows;
-  rows = rows.map((c) => ({ ...c, distance_m: hav(+p.lat, +p.lon, c.lat, c.lon) })).sort((a, b) => a.distance_m - b.distance_m);
-  if (path === "/clinics/nearest") return rows.slice(0, +p.limit || 3);
-  if (path === "/clinics/within") return rows.filter((c) => c.distance_m <= +p.radius_m);
-  throw new ApiError("Not found");
-}
-
-const MOCK_PLACES = [["Sample Village Alpha", "Zomba", -15.385, 35.318], ["Sample Village Beta", "Zomba", -15.43, 35.29], ["Sample Market Gamma", "Zomba", -15.33, 35.38]]
-  .map(([name, area, lat, lon]) => ({ name, area, lat, lon }));
-async function mockPlaces(q, signal) { // MOCK ONLY
-  await new Promise((ok, no) => { const id = setTimeout(ok, 300); signal && signal.addEventListener("abort", () => { clearTimeout(id); no(new DOMException("Aborted", "AbortError")); }); });
-  return MOCK_PLACES.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
-}
