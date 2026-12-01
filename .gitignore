@@ -47,3 +47,6 @@ data/processed/*
 build/
 dist/
 
+
+# Keep the reproducible geographic places seed
+!data/processed/seed_places.sql
