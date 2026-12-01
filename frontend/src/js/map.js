@@ -43,3 +43,37 @@ export function createLocationLayer(map) {
     clear() { g.clearLayers(); },
   };
 }
+
+
+/* Road route overlay. The route is supplied as [latitude, longitude] pairs. */
+export function createRouteLayer(map) {
+  const group = L.layerGroup().addTo(map);
+  const startIcon = L.divIcon({
+    className: "route-start-marker",
+    html: '<span style="display:block;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#1769aa;box-shadow:0 1px 5px #333"></span>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+  return {
+    show(start, destination, coordinates) {
+      group.clearLayers();
+      const line = L.polyline(coordinates, {
+        color: "#1769aa",
+        weight: 6,
+        opacity: 0.9,
+        lineCap: "round",
+        lineJoin: "round",
+      }).addTo(group);
+      L.marker(start, {
+        icon: startIcon,
+        title: "Your current location",
+        alt: "Your current location",
+        keyboard: false,
+      }).addTo(group);
+      map.fitBounds(line.getBounds(), { padding: [45, 45], maxZoom: 16 });
+    },
+    clear() {
+      group.clearLayers();
+    },
+  };
+}

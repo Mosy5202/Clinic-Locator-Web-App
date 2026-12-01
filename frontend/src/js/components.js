@@ -93,7 +93,7 @@ export function announce(msg) {
 }
 
 /* nav */
-const LINKS = [["index.html", "Locator", "map"], ["dashboard.html", "Dashboard", "bars"], ["finder.html", "Community Finder", "users"]];
+const LINKS = [];
 export function renderNav(current, mount = document.getElementById("site-nav")) {
   const logo = el("span", { style: "color:#6EE7B7" }, icon("heartpulse", 36));
   const header = el("header", { class: "site-header" }, el("div", { class: "site-header__inner" },
@@ -190,7 +190,7 @@ export function PlaceSearch({ id = "place", label = "Search location", placehold
 
 /* SearchForm */
 export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, onPlace } = {}) {
-  let busy = false, placeName = "";
+  let busy = false, placeName = "", locationLabel = "";
   const errs = {};
   const field = (id, label, input, hint) => {
     errs[id] = el("p", { class: "field__error", id: `${id}-error` });
@@ -199,7 +199,7 @@ export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, o
   };
   const place = PlaceSearch({ id: "place", label: "Search by village or town name", hideLabel: true, placeholder: "Enter village or click on map",
     hint: "Type your village, town or landmark. You can also tap the map.",
-    onPick: (p) => { api.setLocation(p.lat, p.lon, p.name); onPlace && onPlace(p); } });
+    onPick: (p) => { api.setLocation(p.lat, p.lon, p.name, p.name); onPlace && onPlace(p); } });
   const where = el("p", { class: "where where--empty", role: "status" });
   const setWhere = (text) => { where.className = text ? "where" : "where where--empty"; where.replaceChildren(icon("pin", 18), text || "No location chosen yet"); };
   setWhere("");
@@ -220,19 +220,19 @@ export function SearchForm({ defaults = DEFAULTS, onSubmit, onReset, onChange, o
   const getMode = () => form.elements.mode.value;
   function sync() { radius.disabled = getMode() !== "within"; onChange && onChange("mode"); }
   radius.addEventListener("change", () => onChange && onChange("radius"));
-  [lat, lon].forEach((i) => i.addEventListener("input", () => { placeName = ""; place.clearMessage(); setWhere("Coordinates you entered"); }));
+  [lat, lon].forEach((i) => i.addEventListener("input", () => { placeName = ""; locationLabel = "Coordinates you entered"; place.clearMessage(); setWhere(locationLabel); }));
 
   const form = el("form", { class: "form", novalidate: true, "aria-label": "Find clinics",
       onSubmit: (e) => { e.preventDefault(); if (!busy) onSubmit && onSubmit(api.get()); } },
     place.el, where, warn, advanced, modes, radiusField, submit, el("hr", { class: "divider" }), chips.el, errs.types, reset);
-  reset.addEventListener("click", () => { form.reset(); chips.setSelected(defaults.types); place.reset(); placeName = ""; setWhere(""); advanced.open = false; api.clearErrors(); sync(); onReset && onReset(); });
+  reset.addEventListener("click", () => { form.reset(); chips.setSelected(defaults.types); place.reset(); placeName = ""; locationLabel = ""; setWhere(""); advanced.open = false; api.clearErrors(); sync(); onReset && onReset(); });
   sync();
 
   const api = {
     el: form,
-    get: () => ({ lat: lat.value.trim(), lon: lon.value.trim(), mode: getMode(), radiusKm: radius.value, types: chips.getSelected(), place: placeName }),
+    get: () => ({ lat: lat.value.trim(), lon: lon.value.trim(), mode: getMode(), radiusKm: radius.value, types: chips.getSelected(), place: placeName, locationLabel }),
     // placeName is set only for a searched place; a map tap or typed coordinates pass a label for display only.
-    setLocation(la, lo, name = "", label = "") { lat.value = String(la); lon.value = String(lo); placeName = name; setWhere(name || label); },
+    setLocation(la, lo, name = "", label = "") { lat.value = String(la); lon.value = String(lo); placeName = name; locationLabel = label || name || "Selected location"; setWhere(locationLabel); },
     setBusy(b) { busy = b; submit.disabled = b; submit.lastChild.textContent = b ? "Searching..." : "Find Clinics"; },
     setFieldError(id, msg) {
       if (id === "place") { msg ? place.setError(msg) : place.clearMessage(); return; }
